@@ -24,6 +24,12 @@ Sippy falls back to the hand-drawn cartoon.
 - **Thank you!** → happy face, drinks, hearts pop, walks off to the other side. Comes back after **1 hour**.
 - **Later** → sad face (with a little tear), walks back. Comes back after **5 minutes**.
 
+## Web version (no download)
+Open **https://neerajanalluri.github.io/sippy/** in Chrome or Edge, enter your name,
+and keep the tab open. Your buddy walks onto the page every hour and a Windows
+notification (with *Thank you!* / *Later* buttons) pops up over your other apps.
+The web app lives in `docs/` and is served by GitHub Pages.
+
 ## Requirements
 Windows + Python 3.8 or newer (Tkinter is included with Python). Nothing else to install.
 

@@ -4,149 +4,489 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sippy – your hydration buddy</title>
-<meta name="description" content="A friendly buddy that walks onto your Windows screen every hour to remind you to drink water. Free, no install, no login.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
+<meta name="description" content="A friendly buddy that reminds you to drink water every hour. Just open the link: no download, no login.">
+<meta name="theme-color" content="#1b6fa8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
 <style>
   :root {
     --blue: #1b6fa8; --sky: #e9f6ff; --green: #2fa35f; --green-dark: #23804a;
-    --ink: #1f2a33; --muted: #5d6f7e; --line: #d5e8f5;
+    --orange: #ff9f43; --orange-dark: #d97d24; --ink: #1f2a33; --muted: #5d6f7e; --line: #d5e8f5;
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
-    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-    color: var(--ink); background: #fff linear-gradient(180deg, var(--sky) 0%, #fff 700px) no-repeat;
-    line-height: 1.5;
+    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink);
+    background: #fff linear-gradient(180deg, var(--sky) 0%, #fff 640px) no-repeat; line-height: 1.5;
+    overflow-x: hidden;
   }
-  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 32px; }
-  header { text-align: center; }
-  h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); margin: 0; color: var(--blue); letter-spacing: -0.5px; }
-  .tag { font-size: 1.2rem; color: var(--muted); margin: 8px 0 0; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 380px; }
+  h1 { margin: 0; font-size: 1.9rem; color: var(--blue); }
+  .muted { color: var(--muted); }
+  button { font: inherit; cursor: pointer; }
+  .btn {
+    border: 0; border-radius: 12px; padding: 10px 18px; font-weight: 700; color: #fff;
+    background: var(--green); transition: background .15s, transform .1s;
+  }
+  .btn:hover { background: var(--green-dark); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { background: #b9c4cc; cursor: default; }
+  .btn.ghost { background: #fff; color: var(--blue); border: 1.5px solid var(--line); }
+  .btn.ghost:hover { background: var(--sky); }
+  .btn:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
-  .stage {
-    display: flex; justify-content: center; align-items: flex-end; gap: 28px;
-    margin: 36px auto 8px; min-height: 230px;
-  }
-  .buddy { text-align: center; }
-  .buddy img { height: 210px; display: block; margin: 0 auto; filter: drop-shadow(0 8px 10px rgba(27,111,168,.18)); }
-  .buddy span { font-weight: 600; color: var(--muted); font-size: .95rem; }
-  .bubble {
-    align-self: center; background: #fff; border: 3px solid #9fd6f7; border-radius: 22px;
-    padding: 14px 18px; width: 240px; box-shadow: 0 6px 18px rgba(27,111,168,.12);
-  }
-  .bubble b { color: var(--blue); font-size: 1.1rem; }
-  .bubble p { margin: 4px 0 10px; color: #333; }
-  .bubble .btns { display: flex; gap: 8px; }
-  .bubble .btns span { flex: 1; white-space: nowrap; text-align: center; color: #fff; font-weight: 700; border-radius: 12px; padding: 5px 0; font-size: .9rem; }
-  .yes { background: #43b36b; } .no { background: #ff9f43; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 24px; box-shadow: 0 8px 28px rgba(27,111,168,.08); }
 
-  .cta { text-align: center; margin: 28px 0 8px; }
-  .download {
-    display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
-    background: var(--green); color: #fff; font-weight: 700; font-size: 1.25rem;
-    padding: 16px 34px; border-radius: 14px; box-shadow: 0 6px 16px rgba(47,163,95,.35);
-    transition: transform .1s, background .15s;
+  /* ---------- welcome */
+  #welcome h1 { font-size: 2rem; }
+  #welcome p { margin: 6px 0 20px; }
+  label.field { display: block; font-weight: 700; margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; font: inherit; font-size: 1.1rem; padding: 10px 12px;
+    border: 1.5px solid #b8cfe0; border-radius: 10px; margin-bottom: 20px;
   }
-  .download:hover { background: var(--green-dark); transform: translateY(-1px); }
-  .download:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-  .fine { color: var(--muted); font-size: .9rem; margin-top: 10px; }
-
-  h2 { font-size: 1.4rem; margin: 48px 0 16px; text-align: center; }
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; padding: 0; list-style: none; counter-reset: s; }
-  .steps li {
-    background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 18px 18px 60px;
-    position: relative; counter-increment: s;
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+  .choice {
+    border: 2px solid var(--line); border-radius: 16px; padding: 12px 10px 10px; text-align: center;
+    background: #fff; transition: border-color .15s, background .15s;
   }
-  .steps li::before {
-    content: counter(s); position: absolute; left: 18px; top: 16px; width: 30px; height: 30px;
-    border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700;
-    display: grid; place-items: center;
-  }
-  .steps li > b:first-child { display: block; margin-bottom: 2px; }
-  .steps span { color: var(--muted); font-size: .95rem; }
+  .choice img { height: 120px; display: block; margin: 0 auto 6px; }
+  .choice b { display: block; }
+  .choice span { font-size: .88rem; color: var(--muted); }
+  .choice[aria-checked=true] { border-color: var(--blue); background: var(--sky); }
+  .choice:hover { border-color: #9fc7e3; }
+  #welcome .btn { width: 100%; padding: 13px; font-size: 1.1rem; }
 
-  .note {
-    background: #fff8e6; border: 1px solid #f3dca0; border-radius: 14px; padding: 14px 18px; margin-top: 28px;
-    font-size: .95rem;
-  }
-  .note b { color: #8a5a00; }
-
-  .faq details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 10px; }
-  .faq summary { cursor: pointer; font-weight: 600; }
-  .faq p { margin: 8px 0 0; color: var(--muted); }
-
-  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 32px 0 24px; }
+  /* ---------- dashboard */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .drops { display: flex; gap: 6px; margin: 18px 0 6px; flex-wrap: wrap; }
+  .drop { width: 30px; height: 38px; }
+  .drop path { fill: #e3eef6; transition: fill .3s; }
+  .drop.full path { fill: #4fb6f5; }
+  .count { font-size: 1.05rem; }
+  .next { margin-top: 18px; padding: 14px 16px; background: var(--sky); border-radius: 14px; display: flex; align-items: center; gap: 12px; }
+  .next img { height: 56px; }
+  .next b { font-size: 1.5rem; color: var(--blue); font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .notice { margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: .95rem; }
+  .notice.ok { background: #eaf8ef; color: #1f6b3f; }
+  .notice.warn { background: #fff4e0; color: #8a5a00; }
+  .notice button { margin-top: 8px; }
+  .tip { font-size: .9rem; margin-top: 14px; }
+  footer { margin-top: 26px; font-size: .88rem; text-align: center; }
   footer a { color: var(--blue); }
 
-  @media (max-width: 560px) {
-    .stage { flex-wrap: wrap; }
-    .bubble { order: -1; flex-basis: 100%; max-width: 280px; }
+  /* ---------- the buddy (walks along the bottom of the page) */
+  #stage { position: fixed; left: 0; right: 0; bottom: 0; height: 360px; pointer-events: none; z-index: 10; transition: background .4s; }
+  #stage.active { background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.94) 30%); }
+  #buddy { position: absolute; bottom: 4px; left: 0; width: 470px; height: 330px; will-change: transform; display: none; }
+  #buddy img { position: absolute; left: 95px; bottom: 0; height: 300px; transform: translateX(-50%); }
+  .bubble {
+    position: absolute; left: 185px; top: 12px; width: 275px; min-height: 150px; pointer-events: auto;
+    background: #fff; border: 3px solid #9fd6f7; border-radius: 22px; padding: 14px 16px;
+    box-shadow: 0 8px 22px rgba(27,111,168,.15); display: none; flex-direction: column; justify-content: center;
   }
+  .bubble::before {
+    content: ""; position: absolute; left: -22px; top: 104px; border: 12px solid transparent;
+    border-right: 20px solid #9fd6f7; border-left: 0;
+  }
+  .bubble::after {
+    content: ""; position: absolute; left: -16px; top: 107px; border: 9px solid transparent;
+    border-right: 16px solid #fff; border-left: 0;
+  }
+  .bubble h3 { margin: 0; color: var(--blue); font-size: 1.15rem; }
+  .bubble p { margin: 4px 0 12px; color: #333; }
+  .bubble .row { display: flex; gap: 10px; }
+  .bubble .row button { flex: 1; border: 0; border-radius: 14px; padding: 8px 0; color: #fff; font-weight: 700; }
+  .yes { background: #43b36b; border-bottom: 2px solid #2e8f52 !important; }
+  .yes:hover { background: #2e8f52; }
+  .no { background: var(--orange); border-bottom: 2px solid var(--orange-dark) !important; }
+  .no:hover { background: var(--orange-dark); }
+  .bubble .say { text-align: center; font-weight: 700; font-size: 1.05rem; margin: 0; }
+  .heart { position: absolute; color: #ff4f8b; font-weight: 700; animation: float 1.4s ease-out forwards; pointer-events: none; }
+  @keyframes float { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-90px); } }
+
+  #settings { white-space: nowrap; }
+  @media (max-width: 520px) {
+    h1 { font-size: 1.5rem; }
+    #buddy { transform-origin: bottom left; }
+    .choice img { height: 96px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .heart { animation-duration: .01s; } }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>💧 Sippy</h1>
-    <p class="tag">A friendly buddy that walks onto your screen every hour<br>and reminds you to drink water.</p>
-  </header>
-
-  <div class="stage" aria-hidden="true">
-    <div class="buddy"><img src="neeru.png" alt=""><span>Neeru</span></div>
-    <div class="bubble">
-      <b>💧 Hey there!</b>
-      <p>Time for a sip of water!</p>
-      <div class="btns"><span class="yes">Thank you!</span><span class="no">Later</span></div>
+  <!-- first visit -->
+  <section id="welcome" class="card" hidden>
+    <h1>💧 Hi! I'm Sippy</h1>
+    <p class="muted">Your buddy will visit once an hour to remind you to drink water.
+      No download, no account. Tell me a little about you:</p>
+    <label class="field" for="name">What should we call you?</label>
+    <input id="name" type="text" maxlength="30" autocomplete="given-name" placeholder="Your name">
+    <div class="field" style="font-weight:700;margin-bottom:6px" id="youare">You are</div>
+    <div class="choices" role="radiogroup" aria-labelledby="youare">
+      <button type="button" class="choice" role="radio" aria-checked="false" data-gender="female">
+        <img src="img/boy_normal.png" alt=""><b>A woman</b><span>Nani will visit you</span>
+      </button>
+      <button type="button" class="choice" role="radio" aria-checked="false" data-gender="male">
+        <img src="img/girl_normal.png" alt=""><b>A man</b><span>Neeru will visit you</span>
+      </button>
     </div>
-    <div class="buddy"><img src="nani.png" alt=""><span>Nani</span></div>
-  </div>
+    <button id="go" class="btn" disabled>Let's go!</button>
+  </section>
 
-  <div class="cta">
-    <a class="download" href="https://github.com/NeerajaNalluri/sippy/releases/latest/download/Sippy.zip">
-      ⬇&nbsp; Download for Windows
-    </a>
-    <p class="fine">Free · about 12 MB · Windows 10 and 11 · nothing to install, no account</p>
-  </div>
+  <!-- every visit after that -->
+  <section id="home" class="card" hidden>
+    <div class="top">
+      <h1 id="hello">Hi!</h1>
+      <button id="settings" class="btn ghost" title="Change your name or buddy">⚙ Settings</button>
+    </div>
+    <div class="drops" id="drops" aria-hidden="true"></div>
+    <div class="count"><b id="glasses">0</b> <span id="glassword">glasses</span> of water today <span class="muted">· goal 8</span></div>
 
-  <h2>How it works</h2>
-  <ol class="steps">
-    <li><b>Download &amp; unzip</b><span>Put <code>Sippy.exe</code> somewhere it can stay, like your Documents folder.</span></li>
-    <li><b>Double-click Sippy.exe</b><span>Tell it your name and whether you're a woman or a man.</span></li>
-    <li><b>Drink water 💧</b><span>Your buddy pops up every hour. <b>Later</b> brings them back in 5 minutes.</span></li>
-  </ol>
+    <div class="next">
+      <img id="nextimg" src="img/boy_normal.png" alt="">
+      <div><span class="muted" id="nextlabel">Next visit in</span><br><b id="countdown">--:--</b></div>
+    </div>
 
-  <div class="note">
-    <b>Windows may say "Windows protected your PC".</b>
-    That's because Sippy is a small home-made app, not from a big company.
-    Click <b>More info</b>, then <b>Run anyway</b>. You only need to do this once.
-  </div>
+    <div class="actions">
+      <button id="now" class="btn">💧 Remind me now</button>
+      <button id="install" class="btn ghost" hidden>⬇ Install as app</button>
+    </div>
 
-  <h2>Questions</h2>
-  <div class="faq">
-    <details>
-      <summary>Who will visit me?</summary>
-      <p>Women get Nani, men get Neeru. You can change your name or this choice any time: right-click the buddy → Settings…</p>
-    </details>
-    <details>
-      <summary>Does it start by itself after I restart my laptop?</summary>
-      <p>Yes. Sippy starts automatically when you log in to Windows. To stop that, right-click the buddy and untick "Start with Windows".</p>
-    </details>
-    <details>
-      <summary>How do I close it?</summary>
-      <p>Right-click the buddy → Quit Sippy.</p>
-    </details>
-    <details>
-      <summary>Does it work on a Mac or phone?</summary>
-      <p>Not yet. Sippy works on Windows laptops and PCs only.</p>
-    </details>
-    <details>
-      <summary>Does it collect any data?</summary>
-      <p>No. Sippy doesn't use the internet at all. Your name stays on your own laptop.</p>
-    </details>
-  </div>
+    <div id="notice" class="notice" hidden></div>
+    <p class="tip muted">Keep this tab open: you can minimize it or switch to other apps, and your buddy
+      will still find you. Closing the tab stops the reminders until you open the link again.</p>
+  </section>
 
-  <footer>
-    Made with 💧 · <a href="https://github.com/NeerajaNalluri/sippy">Source code on GitHub</a>
+  <footer class="muted">
+    Want a buddy that walks right across your Windows screen, on top of every app?
+    <a href="https://github.com/NeerajaNalluri/sippy/releases/latest/download/Sippy.exe">Get the Windows app</a>
   </footer>
 </main>
+
+<div id="stage" aria-live="polite">
+  <div id="buddy">
+    <img id="sprite" src="img/boy_normal.png" alt="">
+    <div class="bubble" id="bubble"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const HOUR_MIN = 60, LATER_MIN = 5, GOAL = 8;
+const BUDDY = { girl: "Neeru", boy: "Nani" };
+const $ = (id) => document.getElementById(id);
+const KEY = "sippy.v1";
+
+// ---------------------------------------------------------------- saved state
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+}
+let S = load();
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+const today = () => new Date().toDateString();
+function glasses() { return S.day === today() ? (S.glasses || 0) : 0; }
+function addGlass() { S.glasses = glasses() + 1; S.day = today(); }
+const kind = () => (S.gender === "female" ? "boy" : "girl");   // opposite gender
+const buddyName = () => BUDDY[kind()];
+
+// other open tabs share the same localStorage: keep them in step
+window.addEventListener("storage", (e) => { if (e.key === KEY) { S = load(); render(); } });
+
+// ---------------------------------------------------------------- welcome / settings
+let chosen = "";
+function openWelcome(first) {
+  $("home").hidden = true; $("welcome").hidden = false;
+  $("welcome").querySelector("h1").textContent = first ? "💧 Hi! I'm Sippy" : "💧 Your details";
+  $("go").textContent = first ? "Let's go!" : "Save";
+  $("name").value = S.name || "";
+  chosen = S.gender || "";
+  markChoice(); $("name").focus();
+}
+function markChoice() {
+  document.querySelectorAll(".choice").forEach((b) =>
+    b.setAttribute("aria-checked", String(b.dataset.gender === chosen)));
+  $("go").disabled = !($("name").value.trim() && chosen);
+}
+document.querySelectorAll(".choice").forEach((b) =>
+  b.addEventListener("click", () => { chosen = b.dataset.gender; markChoice(); }));
+$("name").addEventListener("input", markChoice);
+$("name").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("go").disabled) $("go").click(); });
+$("go").addEventListener("click", async () => {
+  const first = !S.name;
+  S.name = $("name").value.trim().slice(0, 30);
+  S.gender = chosen;
+  if (first || !S.nextAt) S.nextAt = Date.now() + 5000;   // first visit in a few seconds
+  save();
+  preload();
+  await askNotifications();   // must happen inside this click
+  showHome();
+});
+$("settings").addEventListener("click", () => openWelcome(false));
+
+// ---------------------------------------------------------------- dashboard
+const DROP_SVG = '<svg class="drop" viewBox="0 0 30 38"><path d="M15 1 C15 1 2 17 2 25 a13 13 0 0 0 26 0 C28 17 15 1 15 1z"/></svg>';
+function showHome() { $("welcome").hidden = true; $("home").hidden = false; render(); }
+function render() {
+  if (!S.name) return;
+  $("hello").textContent = `Hi ${S.name}! 👋`;
+  const g = glasses();
+  $("glasses").textContent = g;
+  $("glassword").textContent = g === 1 ? "glass" : "glasses";
+  $("drops").innerHTML = Array.from({ length: Math.max(GOAL, g) }, (_, i) =>
+    DROP_SVG.replace('class="drop"', `class="drop${i < g ? " full" : ""}"`)).join("");
+  $("nextimg").src = `img/${kind()}_normal.png`;
+  $("sprite").src = `img/${kind()}_normal.png`;
+  renderNotice();
+  tickClock();
+}
+function fmt(ms) {
+  const t = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(t / 60), s = t % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+function tickClock() {
+  if (!S.name) return;
+  if (state !== "hidden") {
+    $("nextlabel").textContent = `${buddyName()} is here`;
+    $("countdown").textContent = "now 💧";
+  } else {
+    $("nextlabel").textContent = `Next visit from ${buddyName()} in`;
+    $("countdown").textContent = fmt((S.nextAt || 0) - Date.now());
+  }
+}
+$("now").addEventListener("click", () => { S.nextAt = Date.now(); save(); check(); });
+
+// ---------------------------------------------------------------- notifications
+let swReg = null;
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").then((r) => { swReg = r; }).catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "sippy") answer(e.data.action, true);
+  });
+}
+const canNotify = () => "Notification" in window;
+async function askNotifications() {
+  if (canNotify() && Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch {}
+  }
+  renderNotice();
+}
+function renderNotice() {
+  const n = $("notice");
+  if (!canNotify()) {
+    n.className = "notice warn"; n.hidden = false;
+    n.textContent = "This browser can't show pop-up notifications, so keep this page in view. On a laptop, Chrome or Edge works best.";
+  } else if (Notification.permission === "granted") {
+    n.className = "notice ok"; n.hidden = false;
+    n.textContent = `✓ ${buddyName()} will pop up as a notification even when you're in other apps.`;
+  } else if (Notification.permission === "denied") {
+    n.className = "notice warn"; n.hidden = false;
+    n.innerHTML = "Notifications are blocked, so you'll only see your buddy on this page. To fix it, click the 🔒 icon next to the web address → Notifications → Allow, then refresh.";
+  } else {
+    n.className = "notice warn"; n.hidden = false;
+    n.innerHTML = "Turn on notifications so your buddy can find you while you're in other apps.<br>";
+    const b = document.createElement("button");
+    b.className = "btn"; b.textContent = "Turn on notifications";
+    b.onclick = askNotifications;
+    n.appendChild(b);
+  }
+}
+async function notify() {
+  if (!canNotify() || Notification.permission !== "granted") return;
+  const title = `${buddyName()} here 💧`;
+  const opts = {
+    body: `Hey ${S.name}! Time for a sip of water.`,
+    icon: "img/icon-192.png", image: undefined, badge: "img/icon-192.png",
+    tag: "sippy", renotify: true, requireInteraction: true,
+    actions: [{ action: "drink", title: "Thank you!" }, { action: "later", title: `Later (${LATER_MIN} min)` }],
+  };
+  try {
+    const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+    if (reg) { await reg.showNotification(title, opts); return; }
+  } catch {}
+  delete opts.actions;
+  const n = new Notification(title, opts);
+  n.onclick = () => { window.focus(); n.close(); };
+}
+async function closeNotifications() {
+  try {
+    const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+    if (reg) (await reg.getNotifications({ tag: "sippy" })).forEach((n) => n.close());
+  } catch {}
+}
+
+// a soft two-note chime (only plays once the page has been clicked at least once)
+let audio = null;
+document.addEventListener("pointerdown", () => {
+  if (!audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+}, { once: true });
+function chime() {
+  if (!audio) return;
+  const t = audio.currentTime;
+  [[880, 0], [1320, 0.16]].forEach(([f, d]) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f; o.type = "sine";
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.18, t + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.5);
+    o.connect(g).connect(audio.destination); o.start(t + d); o.stop(t + d + 0.55);
+  });
+}
+
+// flash the tab title while the buddy is waiting
+const BASE_TITLE = document.title;
+let titleTimer = null;
+function flashTitle(on) {
+  clearInterval(titleTimer); document.title = BASE_TITLE;
+  if (!on) return;
+  let alt = false;
+  titleTimer = setInterval(() => { alt = !alt; document.title = alt ? "💧 Time to drink water!" : BASE_TITLE; }, 1200);
+}
+
+// ---------------------------------------------------------------- the walking buddy
+const W = 470, CHAR_X = 95, WALK_PX = 28;
+let state = "hidden", stateT = 0, x = -W, targetX = 0, walkDist = 0, last = 0;
+const frames = {};
+function preload() {
+  const k = kind();
+  if (frames[k]) return;
+  const make = (n) => { const i = new Image(); i.src = `img/${k}_${n}.png`; return i.src; };
+  frames[k] = {
+    normal: make("normal"), drink: make("drink"), sad: make("sad"),
+    walk: [0, 1, 2, 3, 4, 5].map((i) => make(`walk_r${i}`)),
+    walksad: [0, 1, 2, 3, 4, 5].map((i) => make(`walksad_l${i}`)),
+  };
+}
+function setState(s) { state = s; stateT = performance.now(); tickClock(); }
+const elapsed = () => (performance.now() - stateT) / 1000;
+
+function arrive() {
+  preload();
+  x = -W; walkDist = 0;
+  targetX = Math.max(0, Math.round((innerWidth - W) / 2));
+  $("bubble").style.display = "none";
+  $("buddy").style.display = "block";
+  $("stage").classList.add("active");
+  $("sprite").src = frames[kind()].walk[0];
+  setState("entering");
+  flashTitle(true);
+  if (document.hidden) notify();
+}
+function hide() {
+  $("buddy").style.display = "none";
+  $("stage").classList.remove("active");
+  setState("hidden");
+  flashTitle(false);
+}
+function showBubble(html) { const b = $("bubble"); b.innerHTML = html; b.style.display = html ? "flex" : "none"; }
+function askBubble() {
+  showBubble(`<h3>💧 Hey ${esc(S.name)}!</h3>
+    <p>It's ${buddyName()} here.<br>Time for a sip of water!</p>
+    <div class="row"><button class="yes" id="yes">Thank you!</button><button class="no" id="no">Later</button></div>`);
+  $("yes").onclick = () => answer("drink");
+  $("no").onclick = () => answer("later");
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// "drink" or "later", from the page or from the notification buttons
+function answer(action, fromNotification) {
+  if (action !== "drink" && action !== "later") {          // plain click on the notification
+    window.focus();
+    return;
+  }
+  if (action === "drink") { addGlass(); S.nextAt = Date.now() + HOUR_MIN * 60000; }
+  else { S.nextAt = Date.now() + LATER_MIN * 60000; }
+  save(); closeNotifications(); render();
+  if (state === "hidden" || document.hidden || fromNotification && state === "entering") {
+    hide();     // answered from the notification: nothing to animate
+    return;
+  }
+  if (action === "drink") {
+    showBubble(`<p class="say" style="color:#2e8f52">Glug glug... yay!<br>Thanks, ${esc(S.name)}! See you in 1 hour.</p>`);
+    $("sprite").src = frames[kind()].drink;
+    setState("drinking");
+  } else {
+    showBubble(`<p class="say" style="color:#b5651d">Oh... okay, ${esc(S.name)}.<br>I'll come back in ${LATER_MIN} minutes.</p>`);
+    $("sprite").src = frames[kind()].sad;
+    setState("sad_talk");
+  }
+  flashTitle(false);
+}
+function heart() {
+  const h = document.createElement("span");
+  h.className = "heart"; h.textContent = "♥";
+  h.style.left = CHAR_X + Math.round(Math.random() * 70 - 30) + "px";
+  h.style.bottom = 230 + Math.round(Math.random() * 30) + "px";
+  h.style.fontSize = 14 + Math.round(Math.random() * 10) + "px";
+  $("buddy").appendChild(h);
+  setTimeout(() => h.remove(), 1500);
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+  if (state !== "hidden") {
+    const k = frames[kind()], startX = x;
+    if (state === "entering") {
+      x = Math.min(x + 170 * dt, targetX);
+      if (x >= targetX) { setState("asking"); $("sprite").src = k.normal; askBubble(); chime(); }
+    } else if (state === "drinking") {
+      if (Math.random() < 0.25) heart();
+      if (elapsed() > 1.8) { showBubble(""); setState("leaving_happy"); }
+    } else if (state === "leaving_happy") {
+      x += 270 * dt;
+      if (Math.random() < 0.06) heart();
+      if (x > innerWidth + 10) hide();
+    } else if (state === "sad_talk") {
+      if (elapsed() > 2.2) { showBubble(""); setState("leaving_sad"); }
+    } else if (state === "leaving_sad") {
+      x -= 115 * dt;
+      if (x < -W - 10) hide();
+    }
+    walkDist += Math.abs(x - startX);
+    const step = Math.floor(walkDist / WALK_PX) % 6;
+    if (state === "entering" || state === "leaving_happy") $("sprite").src = k.walk[step];
+    else if (state === "leaving_sad") $("sprite").src = k.walksad[step];
+    const bounce = state === "leaving_happy" ? Math.abs(Math.sin(walkDist / 20)) * 10 : 0;
+    const scale = innerWidth < 520 ? 0.72 : 1;
+    $("buddy").style.transform = `translate(${x}px, ${-bounce}px) scale(${scale})`;
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- timer
+function check() {
+  if (!S.name) return;
+  if (state === "hidden" && Date.now() >= (S.nextAt || 0)) arrive();
+  tickClock();
+}
+setInterval(check, 1000);
+document.addEventListener("visibilitychange", check);
+requestAnimationFrame(frame);
+
+// "Install as app" (Chrome / Edge)
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("install").hidden = false; });
+$("install").addEventListener("click", async () => {
+  if (!installEvt) return;
+  installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("install").hidden = true;
+});
+
+// opened from a notification button while the page was closed
+const startAction = new URLSearchParams(location.search).get("action");
+if (startAction) history.replaceState(null, "", location.pathname);
+
+// ---------------------------------------------------------------- start
+if (S.name && S.gender) {
+  preload(); showHome();
+  if (startAction) answer(startAction, true);
+  check();
+} else {
+  openWelcome(true);
+}
+</script>
 </body>
 </html>
