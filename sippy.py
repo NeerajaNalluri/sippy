@@ -30,18 +30,37 @@ import sys
 import time
 import tkinter as tk
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(APP_DIR, "config.json")
+FROZEN = getattr(sys, "frozen", False)   # True when running as Sippy.exe
+
+# Each Windows user (employee) gets their own settings in %APPDATA%\Sippy,
+# so several people sharing one laptop each get their own name and buddy.
+USER_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Sippy")
+os.makedirs(USER_DIR, exist_ok=True)
+
+if FROZEN:
+    # Packaged app: images are bundled inside the exe, so it can sit anywhere.
+    BUNDLE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    APP_DIR = USER_DIR
+    # company-wide defaults may be placed next to Sippy.exe
+    SHARED_CONFIG_PATH = os.path.join(os.path.dirname(sys.executable), "config.json")
+else:
+    BUNDLE_DIR = APP_DIR = os.path.dirname(os.path.abspath(__file__))
+    SHARED_CONFIG_PATH = os.path.join(APP_DIR, "config.json")
+
+CONFIG_PATH = os.path.join(USER_DIR, "config.json")   # this user's own settings
 PID_PATH = os.path.join(APP_DIR, "sippy.pid")
-IMG_DIR = os.path.join(APP_DIR, "images")   # optional photos: <kind>_<pose>.png
+PERSONAL_KEYS = ("your_name", "your_gender", "buddy")  # never taken from shared defaults
+IMG_DIR = os.path.join(BUNDLE_DIR, "images")   # optional photos: <kind>_<pose>.png
 
 DEFAULT_CONFIG = {
-    "your_name": "",              # empty = read it from Windows
-    "buddy": "auto",              # auto | girl | boy
-    "remind_every_minutes": 45,   # after you say "Thank you!"
+    "your_name": "",              # empty = ask on first run (pre-filled from Windows)
+    "your_gender": "",            # female | male; empty = ask on first run
+    "buddy": "auto",              # auto (opposite of your_gender) | girl | boy
+    "remind_every_minutes": 60,   # after you say "Thank you!"
     "snooze_minutes": 5,          # after you say "Later"
     "first_reminder_after_seconds": 5,
     "sound": True,
+    "start_with_windows": True,   # Sippy.exe adds itself to login startup
 }
 
 BUDDY_NAMES = {"girl": "Neeru", "boy": "Nani"}
@@ -109,6 +128,23 @@ def first_name(raw):
     return tokens[0].capitalize() if tokens else "Friend"
 
 
+# Shared / built-in Windows account names that are not a person's name
+GENERIC_ACCOUNTS = {
+    "admin", "administrator", "user", "users", "owner", "guest", "default",
+    "pc", "laptop", "desktop", "home", "windows", "local", "test", "student",
+    "friend", "it", "support", "office", "staff", "employee",
+}
+
+
+def detected_name():
+    """The logged-in person's first name from Windows, or '' if it is generic like 'Admin'."""
+    for raw in (windows_display_name(), getpass.getuser()):
+        name = first_name(raw)
+        if name.lower() not in GENERIC_ACCOUNTS:
+            return name
+    return ""
+
+
 def guess_buddy(name):
     n = name.lower()
     if n in GIRL_NAMES:
@@ -121,18 +157,77 @@ def guess_buddy(name):
     return "boy"
 
 
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:
+        print(f"{path} could not be read, ignoring it:", exc)
+        return {}
+
+
 def load_config():
+    """Built-in defaults <- shared config.json (timings) <- this user's own settings."""
     cfg = dict(DEFAULT_CONFIG)
-    if os.path.exists(CONFIG_PATH):
-        try:
-            with open(CONFIG_PATH, encoding="utf-8") as fh:
-                cfg.update(json.load(fh))
-        except Exception as exc:
-            print("config.json could not be read, using defaults:", exc)
-    else:
-        with open(CONFIG_PATH, "w", encoding="utf-8") as fh:
-            json.dump(DEFAULT_CONFIG, fh, indent=2)
+    if os.path.normcase(SHARED_CONFIG_PATH) != os.path.normcase(CONFIG_PATH):
+        shared = _read_json(SHARED_CONFIG_PATH)
+        cfg.update({k: v for k, v in shared.items() if k not in PERSONAL_KEYS})
+    cfg.update(_read_json(CONFIG_PATH))
     return cfg
+
+
+def save_setting(key, value=None, **more):
+    """Change one or more of this user's settings, keeping the others."""
+    data = _read_json(CONFIG_PATH)
+    if key is not None:
+        data[key] = value
+    data.update(more)
+    try:
+        with open(CONFIG_PATH, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2)
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------- start with Windows
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def set_start_with_windows(enable):
+    """Add/remove Sippy.exe in the current user's login startup (no admin needed)."""
+    if not FROZEN:
+        return False  # the .py version uses install_startup.ps1 instead
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0,
+                            winreg.KEY_SET_VALUE) as key:
+            if enable:
+                winreg.SetValueEx(key, "Sippy", 0, winreg.REG_SZ, f'"{sys.executable}"')
+            else:
+                try:
+                    winreg.DeleteValue(key, "Sippy")
+                except FileNotFoundError:
+                    pass
+        return True
+    except OSError:
+        return False
+
+
+def already_running():
+    """True if another Sippy is already running (Windows named mutex)."""
+    try:
+        k32 = ctypes.windll.kernel32
+        k32.CreateMutexW.restype = ctypes.wintypes.HANDLE
+        handle = k32.CreateMutexW(None, False, "Local\\SippyHydrationBuddy")
+        already = k32.GetLastError() == 183  # ERROR_ALREADY_EXISTS
+        globals()["_MUTEX"] = handle         # keep it alive for our lifetime
+        return already
+    except Exception:
+        return False
 
 
 def work_area(root):
@@ -188,21 +283,99 @@ def water_drop(c, x, y, s, fill="#4fb6f5"):
     c.create_oval(x - s * 0.5, y - s * 0.4, x - s * 0.1, y, fill="white", outline="")
 
 
+# ---------------------------------------------------------------- welcome / settings window
+
+class ProfileDialog:
+    """Friendly window that asks the person's name and gender.
+
+    Shown once on first run (welcome) and again from right-click -> Settings.
+    `result` is (name, gender) after "Save", or None if the window was closed.
+    """
+
+    BG, ACCENT, TEXT, MUTED = "#f2f9ff", "#1b6fa8", "#2b2b2b", "#6b7c8c"
+
+    def __init__(self, master, name="", gender="", first_time=True):
+        self.result = None
+        top = self.top = tk.Toplevel(master)
+        top.title("Welcome to Sippy" if first_time else "Sippy settings")
+        top.configure(bg=self.BG, padx=28, pady=22)
+        top.resizable(False, False)
+        top.attributes("-topmost", True)
+        top.protocol("WM_DELETE_WINDOW", top.destroy)
+
+        tk.Label(top, text="💧  Hi! I'm Sippy" if first_time else "💧  Your details",
+                 bg=self.BG, fg=self.ACCENT, font=(FONT, 18, "bold")).pack(anchor="w")
+        tk.Label(top, bg=self.BG, fg=self.MUTED, font=(FONT, 10), justify="left",
+                 text="I'll pop up once an hour to remind you to drink water.\n"
+                      "Tell me a little about you so your buddy can say hello.").pack(
+            anchor="w", pady=(4, 16))
+
+        tk.Label(top, text="What should we call you?", bg=self.BG, fg=self.TEXT,
+                 font=(FONT, 11, "bold")).pack(anchor="w")
+        self.name = tk.StringVar(master=top, value=name)
+        entry = tk.Entry(top, textvariable=self.name, font=(FONT, 12), width=28,
+                         relief="solid", bd=1)
+        entry.pack(anchor="w", pady=(4, 16), ipady=4)
+
+        tk.Label(top, text="You are", bg=self.BG, fg=self.TEXT,
+                 font=(FONT, 11, "bold")).pack(anchor="w")
+        self.gender = tk.StringVar(master=top, value=gender)
+        for value, label in (("female", f"A woman  –  {BUDDY_NAMES['boy']} will visit you"),
+                             ("male", f"A man  –  {BUDDY_NAMES['girl']} will visit you")):
+            tk.Radiobutton(top, text=label, value=value, variable=self.gender,
+                           tristatevalue="<none>",  # no half-selected look when empty
+                           bg=self.BG, activebackground=self.BG, fg=self.TEXT,
+                           font=(FONT, 11), anchor="w", cursor="hand2").pack(
+                anchor="w", pady=1)
+
+        self.btn = tk.Button(top, text="Let's go!" if first_time else "Save",
+                             font=(FONT, 11, "bold"), bg="#43b36b", fg="white",
+                             activebackground="#2e8f52", activeforeground="white",
+                             disabledforeground="#f4f7f9", relief="flat",
+                             padx=18, pady=6, cursor="hand2", command=self.save)
+        self.btn.pack(anchor="e", pady=(18, 0))
+
+        self.name.trace_add("write", lambda *_: self.refresh())
+        self.gender.trace_add("write", lambda *_: self.refresh())
+        self.refresh()
+        top.bind("<Return>", lambda e: self.save())
+        top.bind("<Escape>", lambda e: top.destroy())
+
+        # centre on screen
+        top.update_idletasks()
+        w, h = top.winfo_reqwidth(), top.winfo_reqheight()
+        top.geometry(f"+{(top.winfo_screenwidth() - w) // 2}+"
+                     f"{(top.winfo_screenheight() - h) // 3}")
+        top.deiconify()
+        top.lift()
+        top.focus_force()
+        entry.focus_set()
+        entry.icursor("end")
+
+    def valid(self):
+        return bool(self.name.get().strip()) and self.gender.get() in ("female", "male")
+
+    def refresh(self):
+        ok = self.valid()
+        self.btn.config(state="normal" if ok else "disabled",
+                        bg="#43b36b" if ok else "#b9c4cc")
+
+    def save(self):
+        if not self.valid():
+            return
+        self.result = (self.name.get().strip()[:30], self.gender.get())
+        self.top.destroy()
+
+    def wait(self):
+        self.top.wait_window()
+        return self.result
+
+
 # ---------------------------------------------------------------- the app
 
 class Sippy:
     def __init__(self, cfg, demo=False):
         self.cfg = cfg
-        raw_name = cfg.get("your_name") or windows_display_name() or getpass.getuser()
-        self.user = first_name(raw_name)
-        buddy = cfg.get("buddy", "auto")
-        if buddy in ("girl", "boy"):
-            self.kind = buddy
-        else:
-            # buddy is the opposite gender: girls get a boy, boys get a girl
-            self.kind = "boy" if guess_buddy(self.user) == "girl" else "girl"
-        self.buddy_name = BUDDY_NAMES[self.kind]
-        self.look = LOOKS[self.kind]
 
         if demo:
             self.interval_ms = 30_000
@@ -213,6 +386,7 @@ class Sippy:
             self.snooze_ms = int(float(cfg["snooze_minutes"]) * 60_000)
             self.first_ms = int(float(cfg["first_reminder_after_seconds"]) * 1000)
         self.snooze_label = self._label(self.snooze_ms)
+        self.interval_label = self._label(self.interval_ms)
 
         self.root = tk.Tk()
         self.root.title("Sippy")
@@ -225,13 +399,29 @@ class Sippy:
         self.c.bind("<Button-1>", self.on_click)
         self.c.bind("<Motion>", self.on_motion)
         self.c.bind("<Button-3>", self.on_menu)
-        self.photos = self.load_photos()
-        self.walk = self.load_walk() if self.photos else {}
-        # sad walk after "Later"; falls back to the normal walk if missing
-        self.walk_sad = (self.load_walk("walksad") if self.walk else {}) or self.walk
+        self.root.withdraw()
+
+        # First run: ask the person who is logged in for their name and gender
+        if not (cfg.get("your_name") and cfg.get("your_gender") in ("female", "male")):
+            answer = ProfileDialog(self.root, name=cfg.get("your_name") or detected_name(),
+                                   gender=cfg.get("your_gender", ""), first_time=True).wait()
+            if answer:
+                cfg["your_name"], cfg["your_gender"] = answer
+                cfg["buddy"] = "auto"
+                save_setting(None, your_name=answer[0], your_gender=answer[1], buddy="auto")
+        self.apply_profile()
         self.walk_dist = 0.0
 
         self.menu = tk.Menu(self.root, tearoff=0)
+        self.menu.add_command(label="Remind me now", command=self.remind_now)
+        self.menu.add_command(label="Settings…", command=self.open_settings)
+        self.menu.add_separator()
+        if FROZEN:
+            self.autostart = tk.BooleanVar(master=self.root,
+                                           value=bool(cfg.get("start_with_windows", True)))
+            self.menu.add_checkbutton(label="Start with Windows", variable=self.autostart,
+                                      command=self.toggle_autostart)
+            self.menu.add_separator()
         self.menu.add_command(label="Quit Sippy", command=self.quit)
 
         self.left, self.top, self.right, self.bottom = work_area(self.root)
@@ -251,13 +441,51 @@ class Sippy:
         self.glasses = 0
         self.today = datetime.date.today()
         self.job = None
+        self.pending_profile = False
 
-        self.root.withdraw()
         print(f"Sippy started: hi {self.user}! Your buddy is {self.buddy_name} ({self.kind}).")
         print(f"First reminder in {self._label(self.first_ms)}, then every "
               f"{self._label(self.interval_ms)}; 'Later' snoozes {self.snooze_label}.")
         self.schedule(self.first_ms)
         self.tick()
+
+    # ---------- profile
+    def apply_profile(self):
+        """Pick the user's name and their buddy (opposite gender) from the config."""
+        cfg = self.cfg
+        self.user = (cfg.get("your_name") or "").strip() or detected_name() or "Friend"
+        buddy = cfg.get("buddy", "auto")
+        gender = cfg.get("your_gender", "")
+        if buddy in ("girl", "boy"):
+            self.kind = buddy
+        elif gender in ("female", "male"):
+            # buddy is the opposite gender: women get a boy, men get a girl
+            self.kind = "boy" if gender == "female" else "girl"
+        else:
+            self.kind = "boy" if guess_buddy(self.user) == "girl" else "girl"
+        self.buddy_name = BUDDY_NAMES[self.kind]
+        self.look = LOOKS[self.kind]
+        self.photos = self.load_photos()
+        self.walk = self.load_walk() if self.photos else {}
+        # sad walk after "Later"; falls back to the normal walk if missing
+        self.walk_sad = (self.load_walk("walksad") if self.walk else {}) or self.walk
+
+    def open_settings(self):
+        answer = ProfileDialog(self.root, name=self.user,
+                               gender=self.cfg.get("your_gender", ""), first_time=False).wait()
+        if not answer:
+            return
+        self.cfg["your_name"], self.cfg["your_gender"] = answer
+        self.cfg["buddy"] = "auto"
+        save_setting(None, your_name=answer[0], your_gender=answer[1], buddy="auto")
+        if self.state == "hidden":
+            self.apply_profile()
+        else:
+            self.pending_profile = True  # swap buddy once the current visit ends
+
+    def remind_now(self):
+        if self.state == "hidden":
+            self.schedule(10)
 
     # ---------- helpers
     @staticmethod
@@ -266,6 +494,9 @@ class Sippy:
         if secs < 60:
             return f"{secs} seconds"
         mins = round(secs / 60)
+        if mins >= 60 and mins % 60 == 0:
+            hours = mins // 60
+            return f"{hours} hour" + ("" if hours == 1 else "s")
         return f"{mins} minute" + ("" if mins == 1 else "s")
 
     def load_photos(self):
@@ -333,6 +564,9 @@ class Sippy:
         self.root.withdraw()
         self.bubble, self.buttons = None, {}
         self.set_state("hidden")
+        if self.pending_profile:
+            self.pending_profile = False
+            self.apply_profile()
         self.schedule(next_ms)
 
     def place(self):
@@ -432,6 +666,11 @@ class Sippy:
 
     def on_menu(self, e):
         self.menu.tk_popup(e.x_root, e.y_root)
+
+    def toggle_autostart(self):
+        on = self.autostart.get()
+        set_start_with_windows(on)
+        save_setting("start_with_windows", on)
 
     def quit(self):
         try:
@@ -628,11 +867,13 @@ class Sippy:
         elif self.bubble == "thanks":
             c.create_text((x0 + x1) / 2, (y0 + y1) / 2 - 6, fill="#2e8f52",
                           font=(FONT, 13, "bold"), justify="center",
-                          text=f"Glug glug... yay!\nStay hydrated, {self.user}!")
+                          text=f"Glug glug... yay!\nThanks, {self.user}! See you\n"
+                               f"in {self.interval_label}.")
         elif self.bubble == "later":
             c.create_text((x0 + x1) / 2, (y0 + y1) / 2 - 6, fill="#b5651d",
                           font=(FONT, 12, "bold"), justify="center",
-                          text=f"Oh... okay.\nI'll come back in {self.snooze_label}.")
+                          text=f"Oh... okay, {self.user}.\n"
+                               f"I'll come back in {self.snooze_label}.")
 
     def button(self, name, x0, y0, x1, y1, label, fill, edge):
         round_rect(self.c, x0, y0, x1, y1, 14, fill=fill, outline=edge, width=2)
@@ -660,7 +901,13 @@ def main():
     p.add_argument("--name", help="override your name")
     args = p.parse_args()
 
+    if already_running():
+        print("Sippy is already running.")
+        return
+
     cfg = load_config()
+    if FROZEN and cfg.get("start_with_windows", True):
+        set_start_with_windows(True)  # also refreshes the path if the exe moved
     if args.buddy:
         cfg["buddy"] = args.buddy
     if args.name:

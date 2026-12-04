@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sippy – your hydration buddy</title>
+<meta name="description" content="A friendly buddy that walks onto your Windows screen every hour to remind you to drink water. Free, no install, no login.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💧</text></svg>">
+<style>
+  :root {
+    --blue: #1b6fa8; --sky: #e9f6ff; --green: #2fa35f; --green-dark: #23804a;
+    --ink: #1f2a33; --muted: #5d6f7e; --line: #d5e8f5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink); background: #fff linear-gradient(180deg, var(--sky) 0%, #fff 700px) no-repeat;
+    line-height: 1.5;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 24px 32px; }
+  header { text-align: center; }
+  h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); margin: 0; color: var(--blue); letter-spacing: -0.5px; }
+  .tag { font-size: 1.2rem; color: var(--muted); margin: 8px 0 0; }
+
+  .stage {
+    display: flex; justify-content: center; align-items: flex-end; gap: 28px;
+    margin: 36px auto 8px; min-height: 230px;
+  }
+  .buddy { text-align: center; }
+  .buddy img { height: 210px; display: block; margin: 0 auto; filter: drop-shadow(0 8px 10px rgba(27,111,168,.18)); }
+  .buddy span { font-weight: 600; color: var(--muted); font-size: .95rem; }
+  .bubble {
+    align-self: center; background: #fff; border: 3px solid #9fd6f7; border-radius: 22px;
+    padding: 14px 18px; width: 240px; box-shadow: 0 6px 18px rgba(27,111,168,.12);
+  }
+  .bubble b { color: var(--blue); font-size: 1.1rem; }
+  .bubble p { margin: 4px 0 10px; color: #333; }
+  .bubble .btns { display: flex; gap: 8px; }
+  .bubble .btns span { flex: 1; white-space: nowrap; text-align: center; color: #fff; font-weight: 700; border-radius: 12px; padding: 5px 0; font-size: .9rem; }
+  .yes { background: #43b36b; } .no { background: #ff9f43; }
+
+  .cta { text-align: center; margin: 28px 0 8px; }
+  .download {
+    display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+    background: var(--green); color: #fff; font-weight: 700; font-size: 1.25rem;
+    padding: 16px 34px; border-radius: 14px; box-shadow: 0 6px 16px rgba(47,163,95,.35);
+    transition: transform .1s, background .15s;
+  }
+  .download:hover { background: var(--green-dark); transform: translateY(-1px); }
+  .download:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .fine { color: var(--muted); font-size: .9rem; margin-top: 10px; }
+
+  h2 { font-size: 1.4rem; margin: 48px 0 16px; text-align: center; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; padding: 0; list-style: none; counter-reset: s; }
+  .steps li {
+    background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 18px 18px 60px;
+    position: relative; counter-increment: s;
+  }
+  .steps li::before {
+    content: counter(s); position: absolute; left: 18px; top: 16px; width: 30px; height: 30px;
+    border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700;
+    display: grid; place-items: center;
+  }
+  .steps li > b:first-child { display: block; margin-bottom: 2px; }
+  .steps span { color: var(--muted); font-size: .95rem; }
+
+  .note {
+    background: #fff8e6; border: 1px solid #f3dca0; border-radius: 14px; padding: 14px 18px; margin-top: 28px;
+    font-size: .95rem;
+  }
+  .note b { color: #8a5a00; }
+
+  .faq details { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 10px; }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq p { margin: 8px 0 0; color: var(--muted); }
+
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 32px 0 24px; }
+  footer a { color: var(--blue); }
+
+  @media (max-width: 560px) {
+    .stage { flex-wrap: wrap; }
+    .bubble { order: -1; flex-basis: 100%; max-width: 280px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>💧 Sippy</h1>
+    <p class="tag">A friendly buddy that walks onto your screen every hour<br>and reminds you to drink water.</p>
+  </header>
+
+  <div class="stage" aria-hidden="true">
+    <div class="buddy"><img src="neeru.png" alt=""><span>Neeru</span></div>
+    <div class="bubble">
+      <b>💧 Hey there!</b>
+      <p>Time for a sip of water!</p>
+      <div class="btns"><span class="yes">Thank you!</span><span class="no">Later</span></div>
+    </div>
+    <div class="buddy"><img src="nani.png" alt=""><span>Nani</span></div>
+  </div>
+
+  <div class="cta">
+    <a class="download" href="https://github.com/NeerajaNalluri/sippy/releases/latest/download/Sippy.zip">
+      ⬇&nbsp; Download for Windows
+    </a>
+    <p class="fine">Free · about 12 MB · Windows 10 and 11 · nothing to install, no account</p>
+  </div>
+
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><b>Download &amp; unzip</b><span>Put <code>Sippy.exe</code> somewhere it can stay, like your Documents folder.</span></li>
+    <li><b>Double-click Sippy.exe</b><span>Tell it your name and whether you're a woman or a man.</span></li>
+    <li><b>Drink water 💧</b><span>Your buddy pops up every hour. <b>Later</b> brings them back in 5 minutes.</span></li>
+  </ol>
+
+  <div class="note">
+    <b>Windows may say "Windows protected your PC".</b>
+    That's because Sippy is a small home-made app, not from a big company.
+    Click <b>More info</b>, then <b>Run anyway</b>. You only need to do this once.
+  </div>
+
+  <h2>Questions</h2>
+  <div class="faq">
+    <details>
+      <summary>Who will visit me?</summary>
+      <p>Women get Nani, men get Neeru. You can change your name or this choice any time: right-click the buddy → Settings…</p>
+    </details>
+    <details>
+      <summary>Does it start by itself after I restart my laptop?</summary>
+      <p>Yes. Sippy starts automatically when you log in to Windows. To stop that, right-click the buddy and untick "Start with Windows".</p>
+    </details>
+    <details>
+      <summary>How do I close it?</summary>
+      <p>Right-click the buddy → Quit Sippy.</p>
+    </details>
+    <details>
+      <summary>Does it work on a Mac or phone?</summary>
+      <p>Not yet. Sippy works on Windows laptops and PCs only.</p>
+    </details>
+    <details>
+      <summary>Does it collect any data?</summary>
+      <p>No. Sippy doesn't use the internet at all. Your name stays on your own laptop.</p>
+    </details>
+  </div>
+
+  <footer>
+    Made with 💧 · <a href="https://github.com/NeerajaNalluri/sippy">Source code on GitHub</a>
+  </footer>
+</main>
+</body>
+</html>

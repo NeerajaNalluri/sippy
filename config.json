@@ -1,7 +1,5 @@
 {
-  "your_name": "",
-  "buddy": "auto",
-  "remind_every_minutes": 45,
+  "remind_every_minutes": 60,
   "snooze_minutes": 5,
   "first_reminder_after_seconds": 5,
   "sound": true
